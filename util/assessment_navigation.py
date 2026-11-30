@@ -13,7 +13,7 @@ def open_assessment_after_upload(response, *, trusted_origin, display_html, open
         base=urlsplit(trusted_origin); url=urlsplit(urljoin(trusted_origin,raw))
         query=parse_qs(url.query,keep_blank_values=True)
         if (base.scheme not in ('http','https') or (url.scheme,url.netloc)!=(base.scheme,base.netloc)
-            or url.username or url.password or '\\' in raw or url.fragment or url.path!='/quiz'
+            or url.username or url.password or '\\' in raw or url.fragment or url.path not in ('/quiz','/test/quiz')
             or set(query)!={'course_run_id','experiment_id'} or any(len(v)!=1 or not re.fullmatch(r'[A-Za-z0-9_-]+',v[0]) for v in query.values())):
             return result
         target=url.geturl()

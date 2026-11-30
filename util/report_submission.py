@@ -14,10 +14,12 @@ try:
     from .assessment_navigation import open_assessment_after_upload
     from .server_health import DEFAULT_CONFIG_PATH, _load_server_url
     from .notebook_info_extractor import is_valid_email, normalize_email
+    from .http_transport import request_options
 except ImportError:  # Support importing after adding ``util`` to sys.path.
     from assessment_navigation import open_assessment_after_upload
     from server_health import DEFAULT_CONFIG_PATH, _load_server_url
     from notebook_info_extractor import is_valid_email, normalize_email
+    from http_transport import request_options
 
 
 EXPERIMENTS = {
@@ -122,12 +124,14 @@ def submit_pdf_report(
     experiment_id, experiment_name = EXPERIMENTS[experiment_number]
     server_url = _load_server_url(config_path)
     http = session or requests.Session()
+    transport_options = request_options(server_url)
 
     try:
         server_info_response = http.get(
             f"{server_url}/api/v1/server-info",
             headers={"Accept": "application/json"},
             timeout=timeout,
+            **transport_options,
         )
         if not 200 <= server_info_response.status_code < 300:
             _raise_submission_error(server_info_response)
@@ -179,11 +183,15 @@ def submit_pdf_report(
                 "Idempotency-Key": idempotency_key,
             },
             timeout=timeout,
+            **transport_options,
         )
     except requests.RequestException as error:
         raise ReportSubmissionError(
             f"Could not connect to the report server at {server_url}: {error}"
         ) from error
+    finally:
+        if session is None:
+            http.close()
 
     if not 200 <= response.status_code < 300:
         _raise_submission_error(response)

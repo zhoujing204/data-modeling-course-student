@@ -9,7 +9,12 @@ from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener, urlopen
+
+try:
+    from .http_transport import is_local_server_url
+except ImportError:
+    from http_transport import is_local_server_url
 
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "client_config.json"
@@ -55,7 +60,10 @@ def check_server_health(
     started_at = time.perf_counter()
 
     try:
-        with urlopen(request, timeout=timeout) as response:
+        # A classroom server is reached directly even when macOS/Windows or the
+        # notebook environment configures a proxy for Internet traffic.
+        open_request = build_opener(ProxyHandler({})).open if is_local_server_url(server_url) else urlopen
+        with open_request(request, timeout=timeout) as response:
             status_code = response.status
             content_type = response.headers.get_content_type()
             raw_body = response.read().decode("utf-8", errors="replace")
