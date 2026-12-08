@@ -48,3 +48,23 @@ def test_navigation_failure_preserves_accepted_pdf(tmp_path, monkeypatch):
     http.post.return_value.status_code=201;http.post.return_value.json.return_value=receipt
     monkeypatch.setattr(report_submission,'open_assessment_after_upload',Mock(side_effect=RuntimeError('display unavailable')))
     assert report_submission.submit_pdf_report(pdf,{'class_id':'c','student_id':'s','name':'S','email':'s@example.test'},2,config_path=config,session=http)==receipt
+
+
+@pytest.mark.parametrize('token', ['a'*43, '<script>bad</script>'])
+def test_real_notebook_navigation_preserves_safe_single_use_handoff(token):
+    from urllib.parse import parse_qs, urlsplit
+    from util.assessment_navigation import open_assessment_after_upload
+    response = Mock(status_code=201)
+    response.json.return_value = {'assessment_available': True,
+        'assessment_url': '/quiz?course_run_id=2027-spring&experiment_id=exp-01',
+        'assessment_login_token': token}
+    blocks=[]
+    result = open_assessment_after_upload(response, trusted_origin='https://lab.example.test',
+                                         display_html=blocks.append, open_browser=lambda url: True)
+    if token.startswith('<'):
+        assert result['fallback_url'] is None and not blocks
+    else:
+        parsed=urlsplit(result['fallback_url'])
+        assert parse_qs(parsed.fragment)=={'login_token':[token]}
+        assert 'login_token' not in parse_qs(parsed.query)
+        assert '进入在线答题（自动登录）' in ''.join(blocks)
